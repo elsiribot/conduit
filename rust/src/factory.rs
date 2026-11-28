@@ -501,8 +501,14 @@ impl ConduitClientFactory {
     /// app reconnects immediately rather than waiting on incidental API
     /// traffic. One-shot per peer (`Client::federation_reconnect`) — cheap
     /// and a no-op for peers that are still connected.
-    #[frb(sync)]
-    pub fn reconnect_all(&self) {
+    ///
+    /// Must stay `async`: `federation_reconnect` spawns its per-peer tasks,
+    /// which needs the bridge's tokio runtime. A sync bridge call runs on
+    /// Dart's own thread, where the spawn panics, and the panic guard of the
+    /// task that never started then shuts down the client's entire task
+    /// group, state machine executor included.
+    #[frb]
+    pub async fn reconnect_all(&self) {
         for client in self.clients() {
             client.client.federation_reconnect();
         }
